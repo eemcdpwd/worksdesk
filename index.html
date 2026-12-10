@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d5c63">
+<title>WorksDesk · Works &amp; Bill Monitoring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+</head>
+<body class="locked">
+
+<div class="login" id="loginScreen">
+  <form class="login-panel" id="loginForm">
+    <div class="wordmark">WorksDesk</div>
+    <h1>Sign in</h1>
+    <p class="login-sub">Works and bill monitoring. Use your authorised office account.</p>
+    <label>Email address
+      <input type="email" name="email" autocomplete="username" required placeholder="name@example.com">
+    </label>
+    <label>Password
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button class="btn primary block" type="submit" id="loginSubmit">Sign in</button>
+    <div class="login-message" id="loginMessage" role="alert"></div>
+  </form>
+</div>
+
+<div class="app" id="app">
+  <header class="bar">
+    <div class="bar-inner">
+      <div class="brand"><span class="wordmark">WorksDesk</span><span class="brand-sub">Works &amp; bill monitoring</span></div>
+      <nav class="tabs" aria-label="Sections">
+        <button class="tab active" data-view="overview" type="button">Overview</button>
+        <button class="tab" data-view="regular" type="button">Regular works</button>
+        <button class="tab" data-view="schemes" type="button">Scheme works</button>
+        <button class="tab" data-view="process" type="button">In-process bills <span class="tab-count" id="processCount">0</span></button>
+      </nav>
+      <div class="bar-user">
+        <span class="user-email" id="userEmail"></span>
+        <button class="btn quiet" id="signOutBtn" type="button">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="banner" id="dataBanner" hidden>
+      <span id="dataBannerText"></span>
+      <button class="btn small" id="retryLoad" type="button">Try again</button>
+    </div>
+
+    <!-- OVERVIEW -->
+    <section class="view active" id="overview">
+      <div class="page-head">
+        <div>
+          <h1>Overview</h1>
+          <p class="page-sub">Position of works and bills as on <b>30 October 2026</b></p>
+        </div>
+        <div class="head-tools">
+          <label class="inline-field"><span>Division</span>
+            <select id="divisionFilter"><option value="all">All divisions</option></select>
+          </label>
+          <button class="btn primary" data-action="add-bill" type="button">Add in-process bill</button>
+        </div>
+      </div>
+
+      <div class="panel position">
+        <div class="pos-cells">
+          <div class="pos-cell"><span class="pos-label">Works</span><strong id="totalWorks">—</strong></div>
+          <div class="pos-cell"><span class="pos-label">Up-to-date bill value</span><strong id="billValue">—</strong></div>
+          <div class="pos-cell"><span class="pos-label">Paid till now</span><strong id="paymentMade" class="c-paid">—</strong></div>
+          <div class="pos-cell"><span class="pos-label">Balance to pay</span><strong id="balancePay" class="c-due">—</strong></div>
+        </div>
+        <div class="bar-track" aria-hidden="true"><span class="seg paid" id="posPaid"></span><span class="seg due" id="posDue"></span></div>
+        <p class="pos-note" id="posNote"></p>
+      </div>
+
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-head"><h2>By division</h2></div>
+          <div id="divisionRows"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Bills in process</h2><button class="link" data-goto="process" type="button">Open register</button></div>
+          <div id="pipeline"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Largest balances to pay</h2><button class="link" data-goto="regular" type="button">Open register</button></div>
+        <div class="table-wrap flat"><table class="compact">
+          <thead><tr><th>Work</th><th>Contractor / agency</th><th class="num">Balance</th></tr></thead>
+          <tbody id="topBalances"></tbody>
+        </table></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Scheme agreements</h2><button class="link" data-goto="schemes" type="button">Open scheme register</button></div>
+        <div id="schemeMini"></div>
+      </div>
+    </section>
+
+    <!-- REGULAR WORKS -->
+    <section class="view" id="regular">
+      <div class="page-head">
+        <div>
+          <h1>Regular works</h1>
+          <p class="page-sub" id="workSub">Work and bill register</p>
+        </div>
+        <div class="head-tools"><button class="btn primary" data-action="add-work" type="button">Add work</button></div>
+      </div>
+      <div class="panel">
+        <div class="toolbar">
+          <div class="search"><input id="workSearch" type="search" placeholder="Search work, contractor, amount, bill type" aria-label="Search works"></div>
+          <select id="workDivision" aria-label="Division"><option value="all">All divisions</option></select>
+          <select id="workStatus" aria-label="Bill type"><option value="all">All bill types</option></select>
+          <select id="workContractor" aria-label="Contractor"><option value="all">All contractors</option></select>
+          <input id="workMinAmount" class="amount" type="number" min="0" placeholder="Bill value from ₹" aria-label="Bill value from">
+          <input id="workMaxAmount" class="amount" type="number" min="0" placeholder="Bill value to ₹" aria-label="Bill value to">
+          <select id="workSort" aria-label="Sort order">
+            <option value="default">Default order</option>
+            <option value="tender-desc">Tender value: high to low</option>
+            <option value="tender-asc">Tender value: low to high</option>
+            <option value="bill-desc">Bill value: high to low</option>
+            <option value="paid-desc">Paid: high to low</option>
+            <option value="balance-desc">Balance: high to low</option>
+            <option value="contractor-asc">Contractor: A to Z</option>
+          </select>
+          <button class="btn" id="clearWorkFilters" type="button">Clear filters</button>
+        </div>
+        <div class="table-meta"><span id="workResultCount"></span><span>Amounts in ₹ · Source: 30.10.2026 workbook</span></div>
+        <div class="table-wrap tall"><table>
+          <thead><tr>
+            <th>Work</th><th>Division</th><th>Contractor / agency</th>
+            <th class="num">Tender value</th><th class="num">Bill value</th><th>Bill type</th>
+            <th class="num">Paid</th><th class="num">Balance</th><th><span class="sr">Actions</span></th>
+          </tr></thead>
+          <tbody id="workRows"></tbody>
+          <tfoot id="workTotals"></tfoot>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- SCHEMES -->
+    <section class="view" id="schemes">
+      <div class="page-head">
+        <div>
+          <h1>Scheme works</h1>
+          <p class="page-sub">PM-DevINE and CSR agreements, with RA bills and mobilisation advance</p>
+        </div>
+        <div class="head-tools"><button class="btn primary" data-action="add-scheme" type="button">Add agreement</button></div>
+      </div>
+      <div class="panel position"><div class="pos-cells three" id="schemeSummary"></div></div>
+      <div id="schemeList"></div>
+      <p class="source-note">Figures are imported from DEVINE.xlsx. Blank fields in the source stay blank; no amounts or bill statuses have been assumed.</p>
+    </section>
+
+    <!-- IN-PROCESS -->
+    <section class="view" id="process">
+      <div class="page-head">
+        <div>
+          <h1>In-process bills</h1>
+          <p class="page-sub">Bills received, under scrutiny, passed or returned</p>
+        </div>
+        <div class="head-tools"><button class="btn primary" data-action="add-bill" type="button">Add in-process bill</button></div>
+      </div>
+      <div class="panel position">
+        <div class="pos-cells">
+          <div class="pos-cell"><span class="pos-label">Bills in process</span><strong id="pTotal">0</strong></div>
+          <div class="pos-cell"><span class="pos-label">Combined amount</span><strong id="pAmount">₹0</strong></div>
+          <div class="pos-cell"><span class="pos-label">Passed or released</span><strong id="pPassed" class="c-paid">0</strong></div>
+          <div class="pos-cell"><span class="pos-label">Returned</span><strong id="pReturned" class="c-bad">0</strong></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="toolbar">
+          <div class="search"><input id="processSearch" type="search" placeholder="Search bill, work, contractor, pending with" aria-label="Search bills"></div>
+          <select id="processFilter" aria-label="Status">
+            <option value="all">All statuses</option>
+            <option>Received</option><option>Under Scrutiny</option><option>Passed</option><option>Payment Released</option><option>Returned</option>
+          </select>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr>
+            <th>Bill / work</th><th>Division</th><th>Contractor</th><th>Received</th>
+            <th class="num">Amount</th><th>Status</th><th>Pending with</th><th>Remarks</th><th><span class="sr">Actions</span></th>
+          </tr></thead>
+          <tbody id="processRows"></tbody>
+        </table></div>
+        <div class="empty-table" id="processEmpty">No bills yet. Use “Add in-process bill” when a bill is received.</div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span>Imported records are for monitoring. Verify against the original office records.</span>
+      <span>Developed by Shuvam Sarkar, Divisional Accountant</span>
+    </footer>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="billModal">
+  <form class="modal" id="billForm" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <div><h2 id="modalTitle">Add in-process bill</h2><p id="modalSub">Enter the bill details and where it is now.</p></div>
+      <button type="button" class="close" data-close="billModal" aria-label="Close">×</button>
+    </div>
+    <input type="hidden" name="billId">
+    <div class="form-grid">
+      <label class="wide">Name of work<input name="workName" list="workNames" required autocomplete="off"></label>
+      <label>Division<select name="division" id="billDivision" required></select></label>
+      <label>Contractor / agency<input name="contractor"></label>
+      <label>Bill number<input name="billNo" placeholder="e.g. 3rd RA Bill"></label>
+      <label>Bill amount (₹)<input name="amount" type="number" min="0" step="0.01" required></label>
+      <label>Date received<input name="receivedDate" type="date" required></label>
+      <label>Status
+        <select name="status"><option>Received</option><option>Under Scrutiny</option><option>Passed</option><option>Payment Released</option><option>Returned</option></select>
+      </label>
+      <label>Pending with<input name="pendingWith" placeholder="e.g. Accountant / EE"></label>
+      <label class="wide">Remarks<textarea name="remarks" rows="3" placeholder="Objection, action required or other remarks"></textarea></label>
+    </div>
+    <p class="audit" id="billAudit"></p>
+    <p class="form-error" id="formMessage" role="alert"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn" data-close="billModal">Cancel</button>
+      <button class="btn primary" type="submit" id="saveBill">Save bill</button>
+    </div>
+  </form>
+</div>
+
+<div class="modal-backdrop" id="workModal">
+  <form class="modal" id="workForm" role="dialog" aria-modal="true" aria-labelledby="workModalTitle">
+    <div class="modal-head">
+      <div><h2 id="workModalTitle">Add work</h2><p>Work, agreement and bill details as they appear in the register.</p></div>
+      <button type="button" class="close" data-close="workModal" aria-label="Close">×</button>
+    </div>
+    <input type="hidden" name="dbId">
+    <div class="form-grid">
+      <label class="wide">Name of work<textarea name="workName" rows="2" required></textarea></label>
+      <label>Division<select name="division" id="workFormDivision" required></select></label>
+      <label id="newDivisionWrap" hidden>New division name<input name="newDivision"></label>
+      <label>Contractor / agency<input name="contractor"></label>
+      <label>Agreement no.<input name="agreementNo"></label>
+      <label>Tender value (₹)<input name="tenderValue" type="number" step="0.01"></label>
+      <label>Up-to-date bill value (₹)<input name="billValue" type="number" step="0.01"></label>
+      <label>Latest bill type<input name="billType" list="billTypes" placeholder="e.g. 2nd RA Bill" autocomplete="off"></label>
+      <label>Latest bill received<input name="receivedDate" type="date"></label>
+      <label>Paid till now (₹)<input name="paid" type="number" step="0.01"></label>
+      <label>Balance to pay (₹)<input name="remaining" type="number" step="0.01"><button type="button" class="link field-link" id="calcBalance">Set to bill value minus paid</button></label>
+    </div>
+    <p class="audit" id="workAudit"></p>
+    <p class="form-error" id="workMessage" role="alert"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn danger" id="deleteWork" hidden>Delete work</button>
+      <button type="button" class="btn" data-close="workModal">Cancel</button>
+      <button class="btn primary" type="submit" id="saveWork">Save work</button>
+    </div>
+  </form>
+</div>
+
+<div class="modal-backdrop" id="schemeModal">
+  <form class="modal wide-modal" id="schemeForm" role="dialog" aria-modal="true" aria-labelledby="schemeModalTitle">
+    <div class="modal-head">
+      <div><h2 id="schemeModalTitle">Add agreement</h2><p>Scheme agreement with its RA bills and advances.</p></div>
+      <button type="button" class="close" data-close="schemeModal" aria-label="Close">×</button>
+    </div>
+    <input type="hidden" name="dbId">
+    <div class="form-grid">
+      <label>Scheme<input name="scheme" list="schemeNames" required placeholder="e.g. PM-DevINE" autocomplete="off"></label>
+      <label>Agreement label<input name="agreementLabel" placeholder="e.g. Agreement-I"></label>
+      <label class="wide">Name of work<textarea name="workName" rows="2" required></textarea></label>
+      <label>Contractor / agency<input name="contractor"></label>
+      <label>Agreement no.<input name="agreementNo"></label>
+      <label>Agreement value (₹)<input name="agreementValue" type="number" step="0.01"></label>
+      <label>Tender value (₹)<input name="tenderValue" type="number" step="0.01"></label>
+      <label>Mobilisation advance 1 (₹)<input name="advance1" type="number" step="0.01"></label>
+      <label>Mobilisation advance 2 (₹)<input name="advance2" type="number" step="0.01"></label>
+      <label>Advance recovered (₹)<input name="advanceRecovered" type="number" step="0.01"></label>
+      <label>Total paid (₹)<input name="totalPaid" type="number" step="0.01"></label>
+      <label>Pending bill no(s).<input name="pendingBillNos" placeholder="e.g. 11th RA"></label>
+      <label>Pending bill amount (₹)<input name="pendingBillAmount" type="number" step="0.01"></label>
+      <label>Balance amount (₹)<input name="balanceAmount" type="number" step="0.01"></label>
+      <label>Present status<input name="status" list="schemeStatuses" placeholder="e.g. In Progress" autocomplete="off"></label>
+    </div>
+    <fieldset class="ra-fieldset">
+      <legend>RA bills</legend>
+      <div id="raEdit"></div>
+      <button type="button" class="btn small" id="addRaRow">Add RA bill</button>
+    </fieldset>
+    <p class="audit" id="schemeAudit"></p>
+    <p class="form-error" id="schemeMessage" role="alert"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn danger" id="deleteScheme" hidden>Delete agreement</button>
+      <button type="button" class="btn" data-close="schemeModal">Cancel</button>
+      <button class="btn primary" type="submit" id="saveScheme">Save agreement</button>
+    </div>
+  </form>
+</div>
+
+<datalist id="workNames"></datalist>
+<datalist id="billTypes"></datalist>
+<datalist id="schemeNames"></datalist>
+<datalist id="schemeStatuses"><option value="In Progress"><option value="Completed"><option value="Not Started"></datalist>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
