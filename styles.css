@@ -11,3 +11,15 @@
 #regular .table-tools .amount-filter:focus,#regular .table-tools select:focus{border-color:#6b8fe0;box-shadow:0 0 0 3px #386fe014}
 #regular #clearWorkFilters{height:38px;white-space:nowrap}
 @media(max-width:1050px){#regular .table-tools select{flex:1 1 155px;max-width:none}#regular .table-tools .amount-filter{flex:1 1 120px;width:auto}}
+
+/* Supabase authentication */
+.login-screen{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 15% 15%,rgba(59,130,246,.22),transparent 32%),radial-gradient(circle at 85% 80%,rgba(124,58,237,.18),transparent 30%),#f3f6fc}
+.login-card{width:min(100%,430px);background:#fff;border:1px solid #e5eaf3;border-radius:24px;padding:34px;box-shadow:0 24px 80px rgba(30,55,100,.16);display:flex;flex-direction:column;gap:15px}
+.login-mark{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:grid;place-items:center;font-weight:900;font-size:22px}
+.login-mark span{color:#fbbf24}.login-kicker{font-size:10px;font-weight:800;letter-spacing:1.7px;color:#64748b}.login-card h1{font-size:26px;margin:0;color:#172554}.login-card p{margin:0 0 8px;color:#64748b;font-size:13px}
+.login-card label{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:700;color:#334155}
+.login-card input{width:100%;padding:12px 13px;border:1px solid #dbe3ef;border-radius:10px;font:inherit;outline:none}.login-card input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px #dbeafe}
+.login-submit{width:100%;justify-content:center;padding:13px}.login-message{font-size:12px;color:#dc2626;min-height:16px}.login-screen.hidden{display:none}
+
+.status-select{border:1px solid #e2e8f0;border-radius:999px;padding:6px 9px;font:inherit;font-size:11px;font-weight:700;background:#fff;max-width:145px}
+.status-select.s-Received{color:#2563eb;background:#eff6ff}.status-select.s-Under-Scrutiny{color:#c2410c;background:#fff7ed}.status-select.s-Passed{color:#15803d;background:#f0fdf4}.status-select.s-Payment-Released{color:#15803d;background:#dcfce7}.status-select.s-Returned{color:#b91c1c;background:#fef2f2}
